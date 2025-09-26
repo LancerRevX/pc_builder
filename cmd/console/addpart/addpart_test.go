@@ -5,6 +5,8 @@ import (
 	"pcbuild/cmd/console/initdb"
 	"pcbuild/internal/database"
 	"testing"
+
+	"gorm.io/gorm"
 )
 
 func TestAddPart(t *testing.T) {
@@ -32,9 +34,11 @@ func TestAddPart(t *testing.T) {
 	for i, partData := range parts {
 		testName := fmt.Sprintf("Part #%d: %s %s from %s", i, partData.brand, partData.nameContains, partData.shop)
 		t.Run(testName, func(t *testing.T) {
-			var part database.Part
-			db.Where("name like ?", ).Find(&part)
-
+			var part *database.Part
+			result := db.Joins("Brand", db.Where(&database.Brand{Name: partData.brand})).First(&part)
+			if result.Error != gorm.ErrRecordNotFound {
+				t.Fatal(result.Error)
+			}
 		})
 	}
 }
