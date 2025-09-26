@@ -4,7 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"pcbuilder/internal/database"
+	"pcbuild/internal/database"
 )
 
 func brand(args []string) error {
@@ -32,15 +32,15 @@ func brand(args []string) error {
 }
 
 func listBrands() error {
-	err := database.Connect()
+	db, err := database.Connect()
 	if err != nil {
 		return fmt.Errorf("error connecting to database: %s", err)
 	}
-	defer database.Close()
 
-	brands, err := database.GetBrands()
-	if err != nil {
-		return fmt.Errorf("error getting brands: %s", brands)
+	brands := []database.Brand{}
+	db.Model(&brands)
+	if db.Error != nil {
+		return fmt.Errorf("error getting brands: %s", db.Error)
 	}
 
 	for _, brand := range brands {

@@ -5,14 +5,17 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"pcbuilder/internal/browser"
-	"pcbuilder/internal/database"
+	"pcbuild/internal/browser"
+	"pcbuild/internal/database"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/chromedp/chromedp"
+	"gorm.io/gorm"
 )
+
+var db *gorm.DB
 
 func CommandLine(args []string) error {
 	flagSet := flag.NewFlagSet("add", flag.ExitOnError)
@@ -30,11 +33,10 @@ func CommandLine(args []string) error {
 		log.Fatal("invalid url: ", err)
 	}
 
-	err = database.Connect()
+	db, err = database.Connect()
 	if err != nil {
-		return fmt.Errorf("error connecting to database: %s", err)
+		return fmt.Errorf("error connecting to database: %v", err)
 	}
-	defer database.Close()
 
 	switch url.Hostname() {
 	case "www.dns-shop.ru":
@@ -80,7 +82,8 @@ func parseDnsUrl(url *url.URL) error {
 		log.Fatalf("error converting price: %s", err)
 	}
 
-	shop,err := database.GetShopByName("ДНС")
+	var shop database.Shop
+	db.Model(&database.Shop{}).Where("name like ?", "ДНС").Find(&shop)
 	if err != nil {
 		return fmt.Errorf("error getting shop for ДНС: %s", err)
 	}
@@ -88,7 +91,7 @@ func parseDnsUrl(url *url.URL) error {
 	typeName := titleGroups[1]
 	switch strings.ToLower(typeName) {
 	case "процессор":
-		err = addCpu(shop.Id, brandName, restName, url.String(), price)
+		err = addCpu(shop.ID, brandName, restName, url.String(), price)
 		if err != nil {
 			return fmt.Errorf("error adding cpu: %s", err)
 		}
@@ -99,20 +102,30 @@ func parseDnsUrl(url *url.URL) error {
 	return nil
 }
 
-func addCpu(shopId int64, brandName, name, url string, price int) error {
-	brand, err := database.GetBrandByName(brandName)
-	if err != nil {
-		return fmt.Errorf("error getting brand: %s", err)
+func addCpu(shopID uint, brandName, name, url string, price int) error {
+	var brand *database.Brand
+	db.Model(&database.Brand{}).Where("name like ?", brandName).Find(&brand)
+	if db.Error != nil {
+		return fmt.Errorf("error getting brand: %s", db.Error)
 	}
 	if brand == nil {
 		log.Fatalf("unknown brand: %s", brandName)
 	}
 
-	_, err = database.AddCpu(shopId, brand.Id, name, url, price)
-	if err != nil {
-		return fmt.Errorf("error adding cpu: %s", err)
+	cpu := database.CPU{
+		Part: database.Part{
+			BrandID: brand.ID,
+			ShopID: shopID,
+			Name: name,
+			Url: url,
+			Price: price,
+		},
+	}
+	db.Create(&cpu)
+	if db.Error != nil {
+		return fmt.Errorf("error adding cpu: %s", db.Error)
 	}
 
-	log.Printf("added a new cpu: %s %s, %d rub. in %s")
+	log.Printf("added a new cpu: %v", cpu)
 	return nil
 }

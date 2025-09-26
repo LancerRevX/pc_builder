@@ -1,22 +1,20 @@
 package database
 
 import (
-	"database/sql"
+	"fmt"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
-var Db *sql.DB
-
-func Connect() error {
+func Connect() (*gorm.DB, error) {
 	var err error
-	Db, err = sql.Open("pgx", "postgresql://postgres:postgres@localhost/pc_builder")
+	db, err := gorm.Open(sqlite.Open("pcbuild.db"), &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Silent),
+	})
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("gorm error: %v", err)
 	}
-	return nil
-}
-
-func Close() {
-	Db.Close()
+	return db, nil
 }

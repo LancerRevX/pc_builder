@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"pcbuilder/cmd/console/addpart"
+	"pcbuild/cmd/console/initdb"
+	"pcbuild/cmd/console/addpart"
 )
 
 func main() {
@@ -31,6 +32,11 @@ func main() {
 		err := brand(os.Args[2:])
 		if err != nil {
 			log.Fatal("error listing brands: ", err)
+		}
+	case "initdb":
+		err := initdb.CommandLine(os.Args[2:])
+		if err != nil {
+			log.Fatalf("error initializing db: %v", err)
 		}
 	case "help":
 		flag.Usage()
